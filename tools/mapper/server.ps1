@@ -1,6 +1,6 @@
 # Interactive PXN-CB1 mapper: Raw Input plus a local web server.
 # Usage: powershell -ExecutionPolicy Bypass -File server.ps1   -> opens http://localhost:8765/
-# Put a photo of your CB1 next to this script as cb1.jpg.
+# The page shows cb1.svg, a technical drawing of the CB1.
 param([int]$Port = 8765, [switch]$NoBrowser)
 $src = @"
 using System; using System.IO; using System.Text; using System.Threading; using System.Collections.Generic;
@@ -107,7 +107,7 @@ public static class CB1Server {
           File.WriteAllText(mapFile, body, new UTF8Encoding(false)); outb = Encoding.UTF8.GetBytes("{\"ok\":true}");
         } else if (p == "/map") {
           outb = File.Exists(mapFile) ? File.ReadAllBytes(mapFile) : Encoding.UTF8.GetBytes("[]");
-        } else if (p == "/cb1.jpg") { outb = File.ReadAllBytes(Path.Combine(root, "cb1.jpg")); type = "image/jpeg"; }
+        } else if (p == "/cb1.svg") { outb = File.ReadAllBytes(Path.Combine(root, "cb1.svg")); type = "image/svg+xml"; }
         else if (p == "/") { outb = File.ReadAllBytes(Path.Combine(root, "index.html")); type = "text/html; charset=utf-8"; }
         else { c.Response.StatusCode = 404; outb = new byte[0]; }
         c.Response.ContentType = type; c.Response.AddHeader("Cache-Control", "no-store");

@@ -8,5 +8,5 @@ obj/
 selftest.txt
 *.log
 
-# Device photo used by the mapper (not redistributable; bring your own)
+# Vendor product photo (not redistributable); the mapper uses tools/mapper/cb1.svg
 tools/mapper/cb1.jpg

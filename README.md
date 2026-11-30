@@ -12,6 +12,8 @@ CB1 Agent turns a **PXN-CB1** sim-racing button box into a control surface for W
 
 Version 0.1. Tested on Windows 10 22H2 (build 19045).
 
+<p align="center"><img src="tools/mapper/cb1.svg" width="420" alt="PXN-CB1 layout with HID button numbers"></p>
+
 ## Requirements
 
 - Windows 10 version 2004 through 22H2 (builds 19041–19045). Virtual desktop control relies on undocumented shell interfaces that differ on Windows 11; see [Limitations](#limitations).
@@ -121,7 +123,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 
 | Control | Meaning |
 |---|---|
-| `btn1` … `btn26` | Buttons. See [docs/protocol.md](docs/protocol.md) for which physical control each number is. |
+| `btn1` … `btn26` | Buttons. The yellow numbers in the drawing above (and [docs/protocol.md](docs/protocol.md)) show which physical control each number is. |
 | `hat1` … `hat8` | Joystick directions: 1 is up, then clockwise. `hat2` is up-right and `hat8` is up-left. |
 
 ### Actions
@@ -174,7 +176,8 @@ tools/
   install-agent.ps1   Build, install, auto-start, uninstall
   cb1-monitor.ps1     Live dump of everything the CB1 sends
   cb1-led-test.ps1    Write a color to the CB1 LED
-  mapper/             Web UI to map buttons to their position on a photo
+  mapper/             Web UI to map buttons to their position on the drawing
+    cb1.svg           Technical drawing of the CB1 with HID button numbers
   cb1-map.json        Button positions produced by the mapper
 docs/
   protocol.md         Reverse-engineered USB protocol
@@ -190,7 +193,7 @@ Code follows the [Google C# style guide](https://google.github.io/styleguide/csh
 To explore the device, use the tools in `tools/`:
 
 - **`cb1-monitor.ps1`** prints every button, hat, key and raw report the CB1 sends. Usage: `powershell -ExecutionPolicy Bypass -File tools\cb1-monitor.ps1 -Seconds 120`.
-- **`mapper/server.ps1`** opens a web page where you press a control and then click where it is on a photo of the box. Place your own photo at `tools/mapper/cb1.jpg`; it is not included in the repository.
+- **`mapper/server.ps1`** opens a web page where you press a control and then click where it is on the drawing of the box (`tools/mapper/cb1.svg`).
 - **`cb1-led-test.ps1 -Rgb FF8000`** sets the LED color directly.
 
 These tools can run alongside the agent. Note that the agent resets the LED to the desktop color whenever the desktop or state changes, which overwrites any color set by the LED test.

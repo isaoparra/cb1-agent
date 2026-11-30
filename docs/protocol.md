@@ -22,7 +22,7 @@ The agent parses the report with `HidP_GetUsages` and `HidP_GetUsageValue`, so i
 
 ## Button map
 
-Marker positions on the device photo are stored in `tools/cb1-map.json`.
+`tools/mapper/cb1.svg` is a drawing of the box with these numbers. Marker positions are stored in `tools/cb1-map.json`.
 
 | Button | Physical control |
 |---|---|
