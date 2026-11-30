@@ -1,0 +1,196 @@
+# CB1 Agent
+
+CB1 Agent turns a **PXN-CB1** sim-racing button box into a control surface for Windows. It runs quietly in the system tray and lets the box:
+
+- **Switch audio outputs** and mute the speakers or microphone.
+- **Navigate virtual desktops** with the joystick, with a different **LED color for each desktop**.
+- **Cycle through windows** on the current desktop.
+- **Pin programs to buttons:** hold a button to pin the active window, then tap it to jump back to that window from anywhere. If the program was closed, tapping the button launches it again.
+- **Move windows between desktops**, or pin a window to all desktops.
+- **Lock the session** or show the desktop.
+- **Get out of the way while you play:** when a game is running, the agent pauses itself and the LED turns red.
+
+Version 0.1. Tested on Windows 10 22H2 (build 19045).
+
+## Requirements
+
+- Windows 10 version 2004 through 22H2 (builds 19041–19045). Virtual desktop control relies on undocumented shell interfaces that differ on Windows 11; see [Limitations](#limitations).
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), to build the agent.
+- A PXN-CB1 (USB `VID_36E6 PID_8001`). No driver or vendor software is needed.
+
+## Installation
+
+From PowerShell, in the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-agent.ps1
+```
+
+The script does the following, with no administrator rights needed:
+
+1. Builds the agent and publishes it to `%LOCALAPPDATA%\CB1Agent\app`.
+2. Registers the agent to start when you sign in (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+3. Starts the agent. A tray icon appears and the CB1 LED takes the color of the current desktop.
+
+Run the script again to update. If an installed `config.json` already exists, the script keeps it.
+
+To uninstall:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-agent.ps1 -Uninstall
+```
+
+The uninstaller leaves your slots and log in `%APPDATA%\CB1Agent`.
+
+## Usage
+
+The full default layout is in [docs/control-mapping.md](docs/control-mapping.md). In short:
+
+| Control | Action |
+|---|---|
+| ABS knob | Rotate to switch audio output; press to mute |
+| TC knob press | Mute the microphone |
+| Joystick ↑ ↓ | Previous / next window |
+| Joystick ← → | Previous / next desktop |
+| Joystick diagonals | Desktops 1–4 (↖ ↗ ↙ ↘) |
+| Buttons 1–6 | Program slots |
+| TALK + joystick | Move the active window to another desktop |
+| ENGINE START | Show the active window on all desktops |
+| Lever 1 | Lock the session ↑ / show the desktop ↓ |
+| Lever 2 | Enable ↑ / disable ↓ the agent |
+| Lever 4 | Microphone on ↑ / off ↓ |
+
+A short on-screen notification confirms each action.
+
+### Program slots
+
+1. Focus the window you want, for example your browser.
+2. **Hold** a slot button (HANDLE, CRUISE, FLASH, AUDIO, WIPERS or MAP) for about 0.6 s, then release it. The LED blinks white to confirm.
+3. From now on, a **tap** on that button brings the window back, switching desktops if needed.
+
+Slots survive restarts, because they are saved in `%APPDATA%\CB1Agent\slots.json`. If the original window is gone, the agent picks another window of the same program. If the program is not running at all, the agent launches it.
+
+### Moving windows between desktops
+
+Hold **TALK** and push the joystick:
+
+- ↖ ↗ ↙ ↘ send the active window to desktop 1, 2, 3 or 4.
+- ← → send it to the neighbouring desktop.
+
+You stay where you are and only the window moves. TALK is a latching button, so a quick tap works too: after a tap, the next joystick move within 3 seconds moves the window.
+
+**ENGINE START** toggles "show this window on all desktops", which is handy for chat or music apps.
+
+### Games
+
+The agent pauses itself while a game is running. While paused, the LED turns red and button presses are ignored. The agent treats a program as a game in any of these cases:
+
+- It runs from a known launcher folder (Steam, Epic, GOG, Xbox, Riot, EA or Ubisoft).
+- Its executable is listed in `gameExes`.
+- Any application is in exclusive full-screen (Direct3D) mode.
+
+To use the box during a game anyway, flip **lever 2 up**. The agent then ignores that game until it closes. To stop a program from counting as a game, add part of its path to `gameExcludes`.
+
+### Tray menu
+
+Right-click the tray icon to:
+
+- See the current state.
+- Enable or disable the agent.
+- Reload or open `config.json`.
+- Open the data folder, which holds the slots and the log.
+- Exit.
+
+## Configuration
+
+The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\app\config.json`. Edit it, then choose **Reload configuration** from the tray menu. The file accepts comments.
+
+| Key | Meaning |
+|---|---|
+| `holdMs` | How long a slot button must be held to pin (default 600 ms). |
+| `bindings` | Control → action map, described below. |
+| `desktopColors` | LED color per desktop as `#RRGGBB`. Desktops beyond the list are white. |
+| `gameColor`, `disabledColor`, `pinBlinkColor` | LED colors for those states. `#000000` turns the LED off. |
+| `slotLaunchIfMissing` | Launch a slot's program if none of its windows is open. |
+| `createMissingDesktops` | Create desktops on demand for `desktop.goto:N` and `window.moveTo:N`. |
+| `showOsd` | Show on-screen notifications. |
+| `audioExclude` | Outputs to skip when cycling, matched by part of the device name. |
+| `gameFolders`, `gameExes`, `gameExcludes` | Game detection rules, described in [Games](#games). |
+
+### Controls
+
+| Control | Meaning |
+|---|---|
+| `btn1` … `btn26` | Buttons. See [docs/protocol.md](docs/protocol.md) for which physical control each number is. |
+| `hat1` … `hat8` | Joystick directions: 1 is up, then clockwise. `hat2` is up-right and `hat8` is up-left. |
+
+### Actions
+
+| Action | Effect |
+|---|---|
+| `audio.output.next` / `audio.output.prev` | Make the next/previous output the default device for all roles. |
+| `audio.mute.toggle` | Mute or unmute the default output. |
+| `mic.mute.toggle`, `mic.on`, `mic.off` | Control the default microphones (console and communications roles). |
+| `window.next` / `window.prev` | Cycle through windows on the current desktop. |
+| `desktop.next` / `desktop.prev` | Switch desktop; wraps around at the ends. |
+| `desktop.goto:N` | Go to desktop N, counting from 1. |
+| `slot:N` | Program slot N: hold to pin, tap to go. |
+| `modifier.move` | While active, joystick desktop actions move the active window instead. |
+| `window.moveTo:N`, `window.moveNext`, `window.movePrev` | Move the active window to another desktop. |
+| `window.pinAll.toggle` | Show the active window on all desktops, or only on this one. |
+| `session.lock` | Lock the workstation (Win+L). |
+| `desktop.showToggle` | Show or hide the desktop (Win+D). |
+| `agent.enable` / `agent.disable` | Turn the agent on or off. `agent.enable` works even while paused for a game. |
+| `camera.next`, `camera.prev`, `camera.on`, `camera.off` | Reserved for the planned camera feature. They currently only show a notice. |
+
+## Troubleshooting
+
+- **Log:** `%APPDATA%\CB1Agent\agent.log`. It records detection of the device, slot pins, detected games and any failed action.
+- **Self-test:** run `CB1Agent.exe --selftest` from the install folder. The agent writes `selftest.txt` next to the executable. The self-test is read-only: it checks the configuration, audio devices, virtual desktop interfaces and game detection without touching the device.
+- **The LED does not change:** unplug and replug the CB1. The agent reopens the device when it sees it again.
+- **Two outputs share a name** (for example, two monitors of the same model): add one of them to `audioExclude`, or accept that both appear in the rotation.
+
+## Limitations
+
+- **Windows 11 is not supported yet.** The virtual desktop COM interface GUIDs change between Windows releases. Audio, slots and game detection should work on Windows 11, but desktop switching and moving windows will fail.
+- **Cameras are not implemented.** Windows 10 has no API for virtual cameras, so this needs either OBS Virtual Camera with obs-websocket, or a small elevated service that enables and disables camera devices.
+- **The levers only send pulses.** The agent cannot read their position at startup.
+- The agent runs in the user session as a tray application, not as a Windows service. Services cannot see the desktop, windows or the per-user audio defaults.
+
+## Development
+
+```text
+src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the message loop)
+  Agent.cs            Input handling, action dispatch, LED state, tray menu
+  Cb1Device.cs        Raw Input reader and LED writer for the CB1
+  Audio.cs            Core Audio + IPolicyConfig (default output, mute)
+  VirtualDesktops.cs  Windows 10 virtual desktop COM interop
+  WindowUtil.cs       Window enumeration and activation
+  Slots.cs            Program slots (slots.json)
+  GameDetector.cs     Game detection
+  Osd.cs              On-screen notifications
+  Config.cs, Log.cs, Native.cs, Program.cs
+tools/
+  install-agent.ps1   Build, install, auto-start, uninstall
+  cb1-monitor.ps1     Live dump of everything the CB1 sends
+  cb1-led-test.ps1    Write a color to the CB1 LED
+  mapper/             Web UI to map buttons to their position on a photo
+  cb1-map.json        Button positions produced by the mapper
+docs/
+  protocol.md         Reverse-engineered USB protocol
+  control-mapping.md  Default layout
+```
+
+To build, run `dotnet build -c Release` in `src/CB1Agent`.
+
+Code follows the [Google C# style guide](https://google.github.io/styleguide/csharp-style.html), and the rules are encoded in `.editorconfig`. To check formatting, run `dotnet format --verify-no-changes`.
+
+### Tools
+
+To explore the device, use the tools in `tools/`:
+
+- **`cb1-monitor.ps1`** prints every button, hat, key and raw report the CB1 sends. Usage: `powershell -ExecutionPolicy Bypass -File tools\cb1-monitor.ps1 -Seconds 120`.
+- **`mapper/server.ps1`** opens a web page where you press a control and then click where it is on a photo of the box. Place your own photo at `tools/mapper/cb1.jpg`; it is not included in the repository.
+- **`cb1-led-test.ps1 -Rgb FF8000`** sets the LED color directly.
+
+These tools can run alongside the agent. Note that the agent resets the LED to the desktop color whenever the desktop or state changes, which overwrites any color set by the LED test.

@@ -1,0 +1,82 @@
+{
+  // How long (ms) a slot button must be held to pin the active window on release.
+  "holdMs": 600,
+
+  // Control -> action.
+  // Controls: btn1..btn26, hat1..hat8 (1 = up, then clockwise: 2 up-right ... 8 up-left).
+  // Actions:  audio.output.next|prev, audio.mute.toggle, mic.mute.toggle, mic.on, mic.off,
+  //           window.next|prev, desktop.next|prev, desktop.goto:N, slot:N, session.lock,
+  //           desktop.showToggle, agent.enable, agent.disable, camera.next|prev|on|off,
+  //           window.moveTo:N, window.moveNext|movePrev, window.pinAll.toggle, modifier.move
+  "bindings": {
+    // ABS knob: rotate = audio output, press = mute output.
+    "btn21": "audio.output.prev",
+    "btn22": "audio.output.next",
+    "btn25": "audio.mute.toggle",
+    // TC knob: rotate = camera (not implemented yet), press = mute microphone.
+    "btn23": "camera.prev",
+    "btn24": "camera.next",
+    "btn26": "mic.mute.toggle",
+
+    // Joystick: up/down = windows, left/right = desktops, diagonals = desktops 1-4.
+    "hat1": "window.prev",
+    "hat5": "window.next",
+    "hat7": "desktop.prev",
+    "hat3": "desktop.next",
+    "hat8": "desktop.goto:1",
+    "hat2": "desktop.goto:2",
+    "hat6": "desktop.goto:3",
+    "hat4": "desktop.goto:4",
+
+    // Program slots: hold = pin the active window, tap = go back to it.
+    "btn1": "slot:1",
+    "btn2": "slot:2",
+    "btn3": "slot:3",
+    "btn4": "slot:4",
+    "btn5": "slot:5",
+    "btn6": "slot:6",
+
+    // TALK: hold (or tap) + joystick left/right/diagonal = move the active window to that desktop.
+    "btn8": "modifier.move",
+    // ENGINE START: toggle "show the active window on all desktops".
+    "btn11": "window.pinAll.toggle",
+
+    // Toggle levers 1-4 (up / down).
+    "btn13": "session.lock",
+    "btn14": "desktop.showToggle",
+    "btn15": "agent.enable",
+    "btn16": "agent.disable",
+    "btn17": "camera.on",
+    "btn18": "camera.off",
+    "btn19": "mic.on",
+    "btn20": "mic.off"
+  },
+
+  // LED color per virtual desktop (1, 2, 3, 4...). Desktops beyond the list are white.
+  "desktopColors": [ "#0000FF", "#00FF00", "#FF00FF", "#FF8000" ],
+  "gameColor": "#FF0000",
+  "disabledColor": "#000000",
+  "pinBlinkColor": "#FFFFFF",
+
+  // Launch the pinned program when its window is no longer open.
+  "slotLaunchIfMissing": true,
+  // desktop.goto:N / window.moveTo:N create desktops up to N if they do not exist.
+  "createMissingDesktops": true,
+  // Show on-screen notifications.
+  "showOsd": true,
+
+  // Audio outputs left out of the rotation (case-insensitive substring of the device name).
+  "audioExclude": [],
+
+  // Game detection (case-insensitive substrings of the executable path).
+  "gameFolders": [
+    "\\steamapps\\common\\", "\\Epic Games\\", "\\GOG Games\\", "\\GOG Galaxy\\Games\\",
+    "\\XboxGames\\", "\\Riot Games\\", "\\EA Games\\", "\\Ubisoft Game Launcher\\games\\"
+  ],
+  // Extra game executables by file name, e.g. "MyGame.exe".
+  "gameExes": [],
+  "gameExcludes": [
+    "wallpaper_engine", "Steamworks Shared", "SteamVR", "Lossless Scaling",
+    "\\Epic Games\\Launcher\\", "\\Riot Client\\"
+  ]
+}

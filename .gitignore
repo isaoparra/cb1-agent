@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Local diagnostics and logs
+selftest.txt
+*.log
+
+# Device photo used by the mapper (not redistributable; bring your own)
+tools/mapper/cb1.jpg

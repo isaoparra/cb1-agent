@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CB1 Mapper</title>
+<style>
+  :root { --bg:#111418; --panel:#1b2027; --text:#e8ecf1; --muted:#8b95a3; --accent:#3d9bff; --ok:#3ecf8e; --warn:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, Segoe UI, sans-serif; }
+  main { display:flex; gap:24px; padding:16px; flex-wrap:wrap; justify-content:center; }
+  #stage { position:relative; width:630px; max-width:100%; user-select:none; cursor:crosshair; }
+  #stage img { width:100%; display:block; border-radius:12px; }
+  .mk { position:absolute; transform:translate(-50%,-50%); min-width:26px; height:26px; padding:0 6px; border-radius:13px;
+        background:var(--accent); color:#fff; font:600 12px/26px system-ui; text-align:center; pointer-events:none;
+        box-shadow:0 0 0 2px #000a; transition:transform .15s, background .15s; }
+  .mk.hl { background:var(--warn); color:#000; transform:translate(-50%,-50%) scale(1.4); }
+  aside { width:320px; max-width:100%; }
+  #status { background:var(--panel); border-radius:12px; padding:16px; margin-bottom:16px; min-height:96px; }
+  #status .big { font-size:22px; font-weight:700; }
+  #status.waiting .big { color:var(--muted); }
+  #status.pending { outline:2px solid var(--warn); }
+  #status.done { outline:2px solid var(--ok); }
+  .muted { color:var(--muted); font-size:13px; }
+  #list { background:var(--panel); border-radius:12px; padding:8px 16px; max-height:520px; overflow:auto; }
+  #list div { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #ffffff10; }
+  #list button { background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; }
+  #list button:hover { color:#ff6b6b; }
+  h2 { font-size:14px; color:var(--muted); font-weight:600; margin:0 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage"><img src="/cb1.jpg" alt="PXN CB1"></div>
+  <aside>
+    <div id="status" class="waiting"><div class="big">Press a control</div>
+      <div class="muted">Then click where it is on the picture.<br>Knobs: click top-left or top-right of the knob for the direction.<br>Levers: click just above or below the lever.</div></div>
+    <h2 id="count">Mapped: 0</h2>
+    <div id="list"></div>
+  </aside>
+</main>
+<script>
+const stage = document.getElementById('stage'), statusEl = document.getElementById('status');
+let map = [], pending = null, since = 0;
+
+function label(c) { return c.startsWith('btn') ? c.slice(3) : c.startsWith('hat') ? 'H' + c.slice(3) : c; }
+function render(hl) {
+  stage.querySelectorAll('.mk').forEach(e => e.remove());
+  for (const m of map) {
+    const d = document.createElement('div'); d.className = 'mk' + (m.control === hl ? ' hl' : '');
+    d.style.left = m.x + '%'; d.style.top = m.y + '%'; d.textContent = label(m.control); stage.appendChild(d);
+  }
+  const sorted = [...map].sort((a, b) => a.control.localeCompare(b.control, undefined, { numeric: true }));
+  document.getElementById('list').innerHTML = sorted.map(m =>
+    `<div><span>${m.control}</span><span class="muted">${m.x.toFixed(1)}, ${m.y.toFixed(1)}</span><button data-c="${m.control}" title="Delete">✕</button></div>`).join('');
+  document.getElementById('count').textContent = `Mapped: ${map.length}`;
+}
+function setStatus(cls, big, small) {
+  statusEl.className = cls; statusEl.innerHTML = `<div class="big">${big}</div><div class="muted">${small}</div>`;
+}
+async function save() { await fetch('/map', { method: 'POST', body: JSON.stringify(map, null, 1) }); }
+
+document.getElementById('list').addEventListener('click', e => {
+  const c = e.target.dataset.c; if (!c) return;
+  map = map.filter(m => m.control !== c); save(); render();
+});
+stage.addEventListener('click', e => {
+  if (!pending) { setStatus('waiting', 'Press a control first', 'Then click on the picture.'); return; }
+  const r = stage.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+  map = map.filter(m => m.control !== pending); map.push({ control: pending, x, y });
+  save(); render(pending);
+  setStatus('done', `✓ ${pending} mapped`, 'Press the next control.'); pending = null;
+});
+async function poll() {
+  try {
+    const ev = await (await fetch('/events?since=' + since)).json();
+    for (const e of ev) {
+      since = e.seq;
+      pending = e.control;
+      const known = map.find(m => m.control === e.control);
+      setStatus('pending', `Signal: ${e.control}`, known ? 'Already mapped (highlighted). Click to move it, or press another control.' : 'Click where it is on the picture.');
+      render(e.control);
+    }
+  } catch { setStatus('waiting', 'No connection to the server', 'Check that server.ps1 is still running.'); }
+  setTimeout(poll, 120);
+}
+(async () => {
+  map = await (await fetch('/map')).json();
+  const ev = await (await fetch('/events?since=0')).json(); if (ev.length) since = ev[ev.length - 1].seq;
+  render(); poll();
+})();
+</script>
+</body>
+</html>
