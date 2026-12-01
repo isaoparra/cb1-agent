@@ -197,3 +197,13 @@ To explore the device, use the tools in `tools/`:
 - **`cb1-led-test.ps1 -Rgb FF8000`** sets the LED color directly.
 
 These tools can run alongside the agent. Note that the agent resets the LED to the desktop color whenever the desktop or state changes, which overwrites any color set by the LED test.
+
+## Acknowledgements
+
+The Windows 10 virtual desktop interfaces and `IPolicyConfig` are undocumented. Their GUIDs and method layouts come from the community's public reverse-engineering work, for example [MScholtes/VirtualDesktop](https://github.com/MScholtes/VirtualDesktop). The CB1 protocol notes are original work; see [docs/protocol.md](docs/protocol.md).
+
+## License
+
+[MIT](LICENSE).
+
+This project is not affiliated with or endorsed by PXN. "PXN" and "CB1" are used only to identify the hardware this software works with. The drawing in `tools/mapper/cb1.svg` is an original illustration.

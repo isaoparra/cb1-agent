@@ -10,6 +10,7 @@
     <RootNamespace>CB1Agent</RootNamespace>
     <Version>0.1.0</Version>
     <Product>CB1 Agent</Product>
+    <Copyright>Copyright (c) 2026 Isao</Copyright>
     <Description>Turns a PXN-CB1 button box into a Windows control surface.</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <InvariantGlobalization>true</InvariantGlobalization>
