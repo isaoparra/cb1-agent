@@ -10,7 +10,7 @@ CB1 Agent turns a **PXN-CB1** sim-racing button box into a control surface for W
 - **Lock the session** or show the desktop.
 - **Get out of the way while you play:** when a game is running, the agent pauses itself and the LED turns red.
 
-Version 0.12. Tested on Windows 10 22H2 (build 19045).
+Version 0.13. Tested on Windows 10 22H2 (build 19045).
 
 <p align="center"><img src="tools/mapper/cb1.svg" width="420" alt="PXN-CB1 layout with HID button numbers"></p>
 
@@ -207,8 +207,8 @@ Pushing a version tag builds and publishes a release automatically through GitHu
 
 ```bash
 # After updating <Version> in src/CB1Agent/CB1Agent.csproj:
-git tag -a v0.12 -m "CB1 Agent 0.12"
-git push origin v0.12
+git tag -a v0.13 -m "CB1 Agent 0.13"
+git push origin v0.13
 ```
 
 Code follows the [Google C# style guide](https://google.github.io/styleguide/csharp-style.html), and the rules are encoded in `.editorconfig`. To check formatting, run `dotnet format --verify-no-changes`.

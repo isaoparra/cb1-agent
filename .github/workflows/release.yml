@@ -1,5 +1,5 @@
 # Builds CB1 Agent and publishes a GitHub release whenever a version tag is pushed.
-#   git tag -a v0.12 -m "CB1 Agent 0.12" && git push origin v0.12
+#   git tag -a v0.13 -m "CB1 Agent 0.13" && git push origin v0.13
 name: Release
 
 on:

@@ -8,7 +8,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>CB1Agent</AssemblyName>
     <RootNamespace>CB1Agent</RootNamespace>
-    <Version>0.12.0</Version>
+    <Version>0.13.0</Version>
     <Product>CB1 Agent</Product>
     <Copyright>Copyright (c) 2026 Isao</Copyright>
     <Description>Turns a PXN-CB1 button box into a Windows control surface.</Description>
