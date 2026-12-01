@@ -10,39 +10,51 @@ CB1 Agent turns a **PXN-CB1** sim-racing button box into a control surface for W
 - **Lock the session** or show the desktop.
 - **Get out of the way while you play:** when a game is running, the agent pauses itself and the LED turns red.
 
-Version 0.11. Tested on Windows 10 22H2 (build 19045).
+Version 0.12. Tested on Windows 10 22H2 (build 19045).
 
 <p align="center"><img src="tools/mapper/cb1.svg" width="420" alt="PXN-CB1 layout with HID button numbers"></p>
 
 ## Requirements
 
 - Windows 10 version 2004 through 22H2 (builds 19041–19045). Virtual desktop control relies on undocumented shell interfaces that differ on Windows 11; see [Limitations](#limitations).
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), to build the agent.
 - A PXN-CB1 (USB `VID_36E6 PID_8001`). No driver or vendor software is needed.
 
 ## Installation
 
-From PowerShell, in the repository root:
+1. Download `CB1Agent-vX.Y-win-x64.zip` from the [latest release](https://github.com/isaoparra/cb1-agent/releases/latest) and unzip it.
+2. In the unzipped folder, right-click `install.ps1` and choose **Run with PowerShell**. Or, from PowerShell:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1
+   ```
+
+The release is self-contained, so you do not need to install .NET. The script does the following, with no administrator rights needed:
+
+1. Copies the agent to `%LOCALAPPDATA%\CB1Agent\app`.
+2. Registers the agent to start when you sign in (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+3. Starts the agent. A tray icon appears and the CB1 LED takes the color of the current desktop.
+
+The executable is not code-signed, so Windows SmartScreen may warn about it the first time. Choose **More info → Run anyway**.
+
+To update, unzip a newer release and run `install.ps1` again. If an installed `config.json` already exists, the script keeps it.
+
+To uninstall:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+```
+
+The uninstaller leaves your slots and log in `%APPDATA%\CB1Agent`.
+
+### From source
+
+With the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) installed, run this from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\install-agent.ps1
 ```
 
-The script does the following, with no administrator rights needed:
-
-1. Builds the agent and publishes it to `%LOCALAPPDATA%\CB1Agent\app`.
-2. Registers the agent to start when you sign in (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
-3. Starts the agent. A tray icon appears and the CB1 LED takes the color of the current desktop.
-
-Run the script again to update. If an installed `config.json` already exists, the script keeps it.
-
-To uninstall:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-agent.ps1 -Uninstall
-```
-
-The uninstaller leaves your slots and log in `%APPDATA%\CB1Agent`.
+It builds the agent and then installs it the same way.
 
 ## Usage
 
@@ -162,6 +174,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 ## Development
 
 ```text
+.github/workflows/    Release automation
 src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the message loop)
   Agent.cs            Input handling, action dispatch, LED state, tray menu
   Cb1Device.cs        Raw Input reader and LED writer for the CB1
@@ -173,7 +186,7 @@ src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the mess
   Osd.cs              On-screen notifications
   Config.cs, Log.cs, Native.cs, Program.cs
 tools/
-  install-agent.ps1   Build, install, auto-start, uninstall
+  install-agent.ps1   Install (from a release zip or by building), auto-start, uninstall
   cb1-monitor.ps1     Live dump of everything the CB1 sends
   cb1-led-test.ps1    Write a color to the CB1 LED
   mapper/             Web UI to map buttons to their position on the drawing
@@ -185,6 +198,16 @@ docs/
 ```
 
 To build, run `dotnet build -c Release` in `src/CB1Agent`.
+
+### Releases
+
+Pushing a version tag builds and publishes a release automatically through GitHub Actions (`.github/workflows/release.yml`). The workflow checks the code style, builds a single self-contained `CB1Agent.exe`, and attaches a zip with the agent, `config.json`, `install.ps1`, the README and the license.
+
+```bash
+# After updating <Version> in src/CB1Agent/CB1Agent.csproj:
+git tag -a v0.12 -m "CB1 Agent 0.12"
+git push origin v0.12
+```
 
 Code follows the [Google C# style guide](https://google.github.io/styleguide/csharp-style.html), and the rules are encoded in `.editorconfig`. To check formatting, run `dotnet format --verify-no-changes`.
 

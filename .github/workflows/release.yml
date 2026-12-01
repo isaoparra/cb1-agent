@@ -1,0 +1,41 @@
+# Builds CB1 Agent and publishes a GitHub release whenever a version tag is pushed.
+#   git tag -a v0.12 -m "CB1 Agent 0.12" && git push origin v0.12
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Check code style
+        run: dotnet format src/CB1Agent --verify-no-changes
+
+      - name: Build a single self-contained exe
+        run: >
+          dotnet publish src/CB1Agent -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item tools/install-agent.ps1 out/install.ps1
+          Copy-Item LICENSE, README.md out/
+          Compress-Archive out/* "CB1Agent-${{ github.ref_name }}-win-x64.zip"
+
+      - name: Publish the release
+        run: gh release create ${{ github.ref_name }} CB1Agent-${{ github.ref_name }}-win-x64.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
