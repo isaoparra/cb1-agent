@@ -10,7 +10,7 @@ CB1 Agent turns a **PXN-CB1** sim-racing button box into a control surface for W
 - **Lock the session** or show the desktop.
 - **Get out of the way while you play:** when a game is running, the agent pauses itself and the LED turns red.
 
-Version 0.1. Tested on Windows 10 22H2 (build 19045).
+Version 0.11. Tested on Windows 10 22H2 (build 19045).
 
 <p align="center"><img src="tools/mapper/cb1.svg" width="420" alt="PXN-CB1 layout with HID button numbers"></p>
 
