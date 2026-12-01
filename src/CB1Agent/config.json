@@ -65,7 +65,8 @@
   // Show on-screen notifications.
   "showOsd": true,
 
-  // Audio outputs left out of the rotation (case-insensitive substring of the device name).
+  // Audio outputs always left out of the rotation (case-insensitive substring of the device
+  // name). Usually easier: tray menu > "Audio outputs in rotation".
   "audioExclude": [],
 
   // Game detection (case-insensitive substrings of the executable path).

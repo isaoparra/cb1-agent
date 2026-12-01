@@ -43,6 +43,11 @@ internal static class Program {
     Check("version", () => Version);
     Check("config", () => Config.Load().Bindings.Count + " bindings");
     Check("audio outputs", () => string.Join(" | ", Audio.Outputs().Select(o => o.Name)));
+    Check("audio rotation (+ in, - out)", () => {
+      var rotation = new AudioRotation();
+      return string.Join(" | ", Audio.Outputs().Select(
+          o => (rotation.IsExcluded(o) ? "-" : "+") + o.Name));
+    });
     Check("desktops",
         () => $"{VirtualDesktops.Count()} (current: {VirtualDesktops.CurrentIndex() + 1})");
     Check("windows on current desktop", () => string.Join(" | ",

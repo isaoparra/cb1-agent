@@ -41,13 +41,11 @@ internal static class Audio {
   }
 
   /// <summary>
-  /// Makes the previous/next output the default for all roles. Outputs whose name contains any
-  /// of <paramref name="exclude"/> are skipped. Returns the new output's name, or null.
+  /// Makes the previous/next output the default for all roles, considering only the outputs for
+  /// which <paramref name="include"/> returns true. Returns the new output's name, or null.
   /// </summary>
-  public static string CycleOutput(int direction, string[] exclude) {
-    List<Device> outputs = Outputs()
-        .Where(o => !exclude.Any(x => o.Name.Contains(x, StringComparison.OrdinalIgnoreCase)))
-        .ToList();
+  public static string CycleOutput(int direction, Func<Device, bool> include) {
+    List<Device> outputs = Outputs().Where(include).ToList();
     if (outputs.Count == 0) {
       return null;
     }
@@ -98,6 +96,11 @@ internal static class Audio {
       volume.SetMute(result.Value, ref context);
     }
     return result ?? false;
+  }
+
+  /// <summary>Id of the default output (multimedia role), or null.</summary>
+  public static string DefaultOutputId() {
+    return DefaultId(EDataFlow.Render, ERole.Multimedia);
   }
 
   private static IMMDeviceEnumerator Enumerator() {

@@ -111,6 +111,7 @@ Right-click the tray icon to:
 
 - See the current state.
 - Enable or disable the agent.
+- Choose which audio outputs the ABS knob cycles through (**Audio outputs in rotation**). Untick the outputs you never use. New devices join the rotation automatically. The choice is saved by device in `%APPDATA%\CB1Agent\audio.json`, so two outputs with the same name can be told apart.
 - Reload or open `config.json`.
 - Open the data folder, which holds the slots and the log.
 - Exit.
@@ -128,7 +129,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 | `slotLaunchIfMissing` | Launch a slot's program if none of its windows is open. |
 | `createMissingDesktops` | Create desktops on demand for `desktop.goto:N` and `window.moveTo:N`. |
 | `showOsd` | Show on-screen notifications. |
-| `audioExclude` | Outputs to skip when cycling, matched by part of the device name. |
+| `audioExclude` | Outputs always skipped when cycling, matched by part of the device name. It adds to the tray menu's **Audio outputs in rotation**, which is usually easier. |
 | `gameFolders`, `gameExes`, `gameExcludes` | Game detection rules, described in [Games](#games). |
 
 ### Controls
@@ -162,7 +163,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 - **Log:** `%APPDATA%\CB1Agent\agent.log`. It records detection of the device, slot pins, detected games and any failed action.
 - **Self-test:** run `CB1Agent.exe --selftest` from the install folder. The agent writes `selftest.txt` next to the executable. The self-test is read-only: it checks the configuration, audio devices, virtual desktop interfaces and game detection without touching the device.
 - **The LED does not change:** unplug and replug the CB1. The agent reopens the device when it sees it again.
-- **Two outputs share a name** (for example, two monitors of the same model): add one of them to `audioExclude`, or accept that both appear in the rotation.
+- **Two outputs share a name** (for example, two monitors of the same model): the tray menu shows the end of each device id next to the name, so you can untick one of them.
 
 ## Limitations
 
@@ -179,6 +180,7 @@ src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the mess
   Agent.cs            Input handling, action dispatch, LED state, tray menu
   Cb1Device.cs        Raw Input reader and LED writer for the CB1
   Audio.cs            Core Audio + IPolicyConfig (default output, mute)
+  AudioRotation.cs    Outputs left out of the rotation from the tray menu (audio.json)
   VirtualDesktops.cs  Windows 10 virtual desktop COM interop
   WindowUtil.cs       Window enumeration and activation
   Slots.cs            Program slots (slots.json)

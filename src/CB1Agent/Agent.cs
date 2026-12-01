@@ -35,8 +35,10 @@ internal sealed class Agent : ApplicationContext {
   private readonly Slots _slots = new();
   private readonly GameDetector _games = new();
   private readonly Osd _osd = new();
+  private readonly AudioRotation _audioRotation = new();
   private readonly NotifyIcon _tray;
   private readonly ToolStripMenuItem _stateItem;
+  private readonly ToolStripMenuItem _audioMenu;
 
   private readonly Timer _hatTimer = new() { Interval = HatSettleMs };
   private readonly Timer _desktopTimer = new() { Interval = 300 };
@@ -82,6 +84,15 @@ internal sealed class Agent : ApplicationContext {
     menu.Items.Add(_stateItem);
     menu.Items.Add(new ToolStripSeparator());
     menu.Items.Add("Enable / disable", null, (_, _) => SetEnabled(!_enabled));
+    _audioMenu = new ToolStripMenuItem("Audio outputs in rotation");
+    _audioMenu.DropDownItems.Add("(loading)");  // Gives the item its submenu arrow.
+    _audioMenu.DropDownOpening += (_, _) => FillAudioMenu();
+    // Keep the submenu open while ticking several outputs.
+    _audioMenu.DropDown.Closing += (_, e) =>
+        e.Cancel = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
+    menu.Closing += (_, e) => e.Cancel =
+        e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && _audioMenu.DropDown.Visible;
+    menu.Items.Add(_audioMenu);
     menu.Items.Add("Reload configuration", null, (_, _) => ReloadConfig());
     menu.Items.Add("Open config.json", null, (_, _) => OpenWithShell(Config.FilePath));
     menu.Items.Add("Open data folder (slots, log)", null, (_, _) => OpenWithShell(Log.Dir));
@@ -248,8 +259,8 @@ internal sealed class Agent : ApplicationContext {
     switch (action) {
       case "audio.output.next":
       case "audio.output.prev":
-        string output = Audio.CycleOutput(action.EndsWith("next") ? 1 : -1, _config.AudioExclude);
-        ShowOsd("🔊 " + (output ?? "No audio outputs"), Color.DeepSkyBlue);
+        string output = Audio.CycleOutput(action.EndsWith("next") ? 1 : -1, InAudioRotation);
+        ShowOsd("🔊 " + (output ?? "No audio outputs in the rotation"), Color.DeepSkyBlue);
         break;
       case "audio.mute.toggle":
         bool muted = Audio.ToggleOutputMute();
@@ -337,6 +348,55 @@ internal sealed class Agent : ApplicationContext {
           Log.Write("Unknown action: " + action);
         }
         break;
+    }
+  }
+
+  private bool ExcludedByConfig(Audio.Device output) {
+    return _config.AudioExclude.Any(
+        x => output.Name.Contains(x, StringComparison.OrdinalIgnoreCase));
+  }
+
+  private bool InAudioRotation(Audio.Device output) {
+    return !ExcludedByConfig(output) && !_audioRotation.IsExcluded(output);
+  }
+
+  /// <summary>Lists the active outputs as check boxes; ticked outputs are in the rotation.</summary>
+  private void FillAudioMenu() {
+    ToolStripItemCollection items = _audioMenu.DropDownItems;
+    items.Clear();
+    List<Audio.Device> outputs;
+    string current;
+    try {
+      outputs = Audio.Outputs();
+      current = Audio.DefaultOutputId();
+    } catch (Exception e) {
+      Log.Write("Audio menu: " + e);
+      items.Add(new ToolStripMenuItem("⚠ " + e.Message) { Enabled = false });
+      return;
+    }
+    if (outputs.Count == 0) {
+      items.Add(new ToolStripMenuItem("No active audio outputs") { Enabled = false });
+      return;
+    }
+    foreach (Audio.Device output in outputs) {
+      // Outputs that share a name get the end of their id so they can be told apart.
+      bool duplicate = outputs.Count(o => o.Name == output.Name) > 1;
+      string text = duplicate ? $"{output.Name}  [{output.Id[^8..]}]" : output.Name;
+      if (output.Id == current) {
+        text += "  (current)";
+      }
+      var item = new ToolStripMenuItem(text);
+      if (ExcludedByConfig(output)) {
+        item.Text += "  — excluded in config.json";
+        item.Enabled = false;
+      } else {
+        item.Checked = !_audioRotation.IsExcluded(output);
+        item.Click += (_, _) => {
+          item.Checked = !item.Checked;
+          _audioRotation.SetIncluded(output, item.Checked);
+        };
+      }
+      items.Add(item);
     }
   }
 
