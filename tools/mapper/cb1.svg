@@ -19,6 +19,8 @@
       .blue   { fill: #2f7bf0; fill-opacity: 0.35; stroke: #8ab8ff; stroke-width: 1.6; }
       .metal  { fill: #2a4565; stroke: #cfe3ff; stroke-width: 1.4; }
       .arrow  { fill: #5aa9ff; }
+      .spring { fill: #6fe3a1; }
+      .springl { fill: none; stroke: #6fe3a1; stroke-width: 1.2; }
       .label  { fill: #e6f0ff; font-size: 11px; font-weight: 600; letter-spacing: 0.6px;
                 text-anchor: middle; }
       .small  { fill: #8fb4dd; font-size: 8.5px; letter-spacing: 0.8px; text-anchor: middle; }
@@ -45,6 +47,16 @@
     <symbol id="updown" viewBox="-6 -20 12 40" overflow="visible">
       <path d="M0 -18 L5 -10 H1.6 V-2 H-1.6 V-10 H-5 Z" class="arrow"/>
       <path d="M0 18 L5 10 H1.6 V2 H-1.6 V10 H-5 Z" class="arrow"/>
+    </symbol>
+    <!-- Momentary (spring-return) lever: push out, springs back to centre -->
+    <symbol id="momentary" viewBox="-12 -20 24 40" overflow="visible">
+      <path d="M0 -18 L5 -10 H1.6 V-4 H-1.6 V-10 H-5 Z" class="spring"/>
+      <path d="M0 18 L5 10 H1.6 V4 H-1.6 V10 H-5 Z" class="spring"/>
+      <circle r="2.6" class="spring"/>
+      <path d="M7 -15 Q12 -8 8 -2" class="springl"/>
+      <path d="M8 0 L5.5 -4 L10 -3.6 Z" class="spring"/>
+      <path d="M7 15 Q12 8 8 2" class="springl"/>
+      <path d="M8 0 L5.5 4 L10 3.6 Z" class="spring"/>
     </symbol>
   </defs>
 
@@ -184,7 +196,7 @@
   <!-- ===== Bottom: four metal toggle levers ===== -->
   <line x1="40" y1="752" x2="590" y2="752" class="center"/>
   <use href="#toggle" x="83" y="712" width="60" height="80"/>
-  <use href="#updown" x="149" y="732" width="12" height="40"/>
+  <use href="#momentary" x="143" y="732" width="24" height="40"/>
   <use href="#toggle" x="215" y="712" width="60" height="80"/>
   <use href="#updown" x="281" y="732" width="12" height="40"/>
   <use href="#toggle" x="350" y="712" width="60" height="80"/>
@@ -212,5 +224,6 @@
     <text x="577" y="728">19</text><text x="577" y="784">20</text>
   </g>
 
-  <text x="40" y="44" class="title">PXN-CB1  ·  USB VID_36E6 PID_8001  ·  FRONT VIEW  ·  HID BUTTON IDS IN YELLOW</text>
+  <text x="40" y="44" class="title">PXN-CB1  ·  USB VID_36E6 PID_8001  ·  FRONT VIEW  ·  HID BUTTON IDS IN YELLOW  ·
+    <tspan fill="#6fe3a1">GREEN = SPRING RETURN</tspan></text>
 </svg>

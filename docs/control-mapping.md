@@ -23,7 +23,8 @@ This is the mapping shipped in `src/CB1Agent/config.json`. Every entry can be ch
 
 Notes:
 
-- The levers only send a pulse when they move, so the agent cannot know their position at startup. For example, if lever 4 is down but you unmuted the microphone with the TC knob, the microphone stays unmuted until the lever moves again.
+- Lever 1 is momentary and springs back to the centre, so each push up or down is a single action.
+- Levers 2–4 only send a pulse when they move, so the agent cannot know their position at startup. For example, if lever 4 is down but you unmuted the microphone with the TC knob, the microphone stays unmuted until the lever moves again.
 - ESC and ENTER also type the Esc and Enter keys. The CB1 does this in hardware, so binding them would trigger both.
 - HANDLE + ABS/TC knob is reserved for the CB1's own lighting controls.
 

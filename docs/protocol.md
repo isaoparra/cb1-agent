@@ -38,7 +38,7 @@ The agent parses the report with `HidP_GetUsages` and `HidP_GetUsageValue`, so i
 | 10 | ENTER (small). It also sends the Enter key. |
 | 11 | ENGINE START |
 | 12 | Lever with safety cover |
-| 13 / 14 | Metal toggle lever 1, up / down |
+| 13 / 14 | Metal toggle lever 1, up / down. Momentary: it springs back to the centre. |
 | 15 / 16 | Metal toggle lever 2, up / down |
 | 17 / 18 | Metal toggle lever 3, up / down |
 | 19 / 20 | Metal toggle lever 4, up / down |
@@ -48,7 +48,7 @@ The agent parses the report with `HidP_GetUsages` and `HidP_GetUsageValue`, so i
 | 26 | TC knob, press |
 | HAT 1–8 | 8-way joystick: 1 up, 2 up-right, 3 right, 4 down-right, 5 down, 6 down-left, 7 left, 8 up-left |
 
-The toggle levers stay where you put them, but they only send a short button pulse when they move. They do not report a held state.
+Toggle levers 2–4 stay where you put them, but they only send a short button pulse when they move. They do not report a held state. Lever 1 is momentary: it springs back to the centre after each push, so it works like two buttons. The drawing marks it with green arrows.
 
 **On-device lighting:** HANDLE + ABS knob changes the color, and HANDLE + TC knob changes the brightness. The agent ignores knob events while HANDLE is held, so these combinations keep working.
 

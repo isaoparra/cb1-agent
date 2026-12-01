@@ -156,7 +156,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 
 - **Windows 11 is not supported yet.** The virtual desktop COM interface GUIDs change between Windows releases. Audio, slots and game detection should work on Windows 11, but desktop switching and moving windows will fail.
 - **Cameras are not implemented.** Windows 10 has no API for virtual cameras, so this needs either OBS Virtual Camera with obs-websocket, or a small elevated service that enables and disables camera devices.
-- **The levers only send pulses.** The agent cannot read their position at startup.
+- **Levers 2–4 only send pulses.** The agent cannot read their position at startup. Lever 1 springs back to the centre, so it has no position to read.
 - The agent runs in the user session as a tray application, not as a Windows service. Services cannot see the desktop, windows or the per-user audio defaults.
 
 ## Development
