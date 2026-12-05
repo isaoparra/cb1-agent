@@ -11,7 +11,7 @@ This is the mapping shipped in `src/CB1Agent/config.json`. Every entry can be ch
 | Joystick ↑ / ↓ | hat1 / hat5 | Previous / next window on this desktop |
 | Joystick ← / → | hat7 / hat3 | Previous / next virtual desktop |
 | Joystick ↖ ↗ ↙ ↘ | hat8 / hat2 / hat6 / hat4 | Go to desktop 1 / 2 / 3 / 4 |
-| HANDLE, CRUISE, FLASH, AUDIO, WIPERS, MAP | btn1–btn6 | Program slots 1–6: **hold** to pin the active window, **tap** to go back to it |
+| HANDLE, CRUISE, FLASH, AUDIO, WIPERS, MAP | btn1–btn6 | Program slots 1–6: **hold** to pin the active window, **tap** to go to it, **tap again** to return to where you were (or hide it) |
 | TALK | btn8 | Move modifier: hold it (or tap it and act within 3 s), then push the joystick ← → ↖ ↗ ↙ ↘ to **move the active window** to that desktop |
 | ENGINE START | btn11 | Toggle "show the active window on all desktops" |
 | Lever 1 ↑ | btn13 | Lock the session (Win+L) |

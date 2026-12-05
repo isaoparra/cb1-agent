@@ -76,6 +76,7 @@ internal static class Native {
   public const int GwlExStyle = -20;
   public const int WsExToolWindow = 0x80;
   public const int WsExNoActivate = 0x08000000;
+  public const int SwMinimize = 6;
   public const int SwRestore = 9;
   public const int DwmwaCloaked = 14;
   public const uint KeyEventExtendedKey = 1;

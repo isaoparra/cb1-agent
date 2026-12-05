@@ -72,30 +72,49 @@ internal static class Audio {
     return !muted;
   }
 
-  /// <summary>
-  /// Mutes or unmutes the default microphones (console and communications roles).
-  /// Pass null to toggle. Returns true if the microphones are now muted.
-  /// </summary>
-  public static bool SetMicMute(bool? mute) {
-    var done = new HashSet<string>();
-    bool? result = null;
-    foreach (ERole role in CaptureRoles) {
-      string id = DefaultId(EDataFlow.Capture, role);
-      if (id == null || !done.Add(id)) {
-        continue;
-      }
-      IAudioEndpointVolume volume = EndpointVolume(id);
-      if (volume == null) {
-        continue;
-      }
-      if (result == null) {
-        volume.GetMute(out bool current);
-        result = mute ?? !current;
-      }
-      Guid context = Guid.Empty;
-      volume.SetMute(result.Value, ref context);
+  /// <summary>Distinct ids of the default microphones (console and communications roles).</summary>
+  public static List<string> DefaultMicIds() {
+    return CaptureRoles.Select(role => DefaultId(EDataFlow.Capture, role))
+        .Where(id => id != null)
+        .Distinct()
+        .ToList();
+  }
+
+  /// <summary>The mute flag and volume of an endpoint, or null if it cannot be opened.</summary>
+  public static Endpoint OpenEndpoint(string id) {
+    IAudioEndpointVolume volume = EndpointVolume(id);
+    return volume == null ? null : new Endpoint(volume);
+  }
+
+  /// <summary>Mute flag and master volume (0..1) of one audio endpoint.</summary>
+  public sealed class Endpoint {
+    private readonly IAudioEndpointVolume _volume;
+
+    internal Endpoint(IAudioEndpointVolume volume) {
+      _volume = volume;
     }
-    return result ?? false;
+
+    public bool Muted {
+      get {
+        ThrowOnError(_volume.GetMute(out bool muted));
+        return muted;
+      }
+      set {
+        Guid context = Guid.Empty;
+        ThrowOnError(_volume.SetMute(value, ref context));
+      }
+    }
+
+    public float Level {
+      get {
+        ThrowOnError(_volume.GetMasterVolumeLevelScalar(out float level));
+        return level;
+      }
+      set {
+        Guid context = Guid.Empty;
+        ThrowOnError(_volume.SetMasterVolumeLevelScalar(Math.Clamp(value, 0f, 1f), ref context));
+      }
+    }
   }
 
   /// <summary>Id of the default output (multimedia role), or null.</summary>
@@ -209,7 +228,7 @@ internal static class Audio {
   // Methods are declared in vtable order; unused ones only reserve their slot.
   [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
   [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  private interface IAudioEndpointVolume {
+  internal interface IAudioEndpointVolume {
     [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
     [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
     [PreserveSig] int GetChannelCount(out uint count);

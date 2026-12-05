@@ -81,6 +81,7 @@ A short on-screen notification confirms each action.
 1. Focus the window you want, for example your browser.
 2. **Hold** a slot button (HANDLE, CRUISE, FLASH, AUDIO, WIPERS or MAP) for about 0.6 s, then release it. The LED blinks white to confirm.
 3. From now on, a **tap** on that button brings the window back, switching desktops if needed.
+4. **Tap it again** while that window is in front to put it away. If the tap brought you there and you have not switched to another program since, you go back to the window and desktop you came from. Otherwise the window is minimized. Other windows and dialogs of the same program do not count as switching away. Set `slotTapHides` to `false` to turn this off.
 
 Slots survive restarts, because they are saved in `%APPDATA%\CB1Agent\slots.json`. If the original window is gone, the agent picks another window of the same program. If the program is not running at all, the agent launches it.
 
@@ -112,6 +113,7 @@ Right-click the tray icon to:
 - See the current state.
 - Enable or disable the agent.
 - Choose which audio outputs the ABS knob cycles through (**Audio outputs in rotation**). Untick the outputs you never use. New devices join the rotation automatically. The choice is saved by device in `%APPDATA%\CB1Agent\audio.json`, so two outputs with the same name can be told apart.
+- Choose how the microphone is muted (**Microphone mute method**). **System mute** sets the Windows mute flag, so apps see the microphone as muted; some (Google Meet) then show a "muted by system" alert. **Volume to 0%** saves the microphone level and sets it to 0% instead, so those alerts do not appear; unmuting restores the saved level. Switching methods keeps the microphone muted or unmuted and never leaves it at 0% unless it is muted with the volume method. The choice and the saved levels are kept in `%APPDATA%\CB1Agent\mic.json`.
 - Reload or open `config.json`.
 - Open the data folder, which holds the slots and the log.
 - Exit.
@@ -126,6 +128,7 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 | `bindings` | Control → action map, described below. |
 | `desktopColors` | LED color per desktop as `#RRGGBB`. Desktops beyond the list are white. |
 | `gameColor`, `disabledColor`, `pinBlinkColor` | LED colors for those states. `#000000` turns the LED off. |
+| `slotTapHides` | A tap on a slot whose window is in front hides it, or takes you back to where you were (see [Program slots](#program-slots)). |
 | `slotLaunchIfMissing` | Launch a slot's program if none of its windows is open. |
 | `createMissingDesktops` | Create desktops on demand for `desktop.goto:N` and `window.moveTo:N`. |
 | `showOsd` | Show on-screen notifications. |
@@ -145,11 +148,11 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 |---|---|
 | `audio.output.next` / `audio.output.prev` | Make the next/previous output the default device for all roles. |
 | `audio.mute.toggle` | Mute or unmute the default output. |
-| `mic.mute.toggle`, `mic.on`, `mic.off` | Control the default microphones (console and communications roles). |
+| `mic.mute.toggle`, `mic.on`, `mic.off` | Control the default microphones (console and communications roles), with the mute method chosen in the tray menu. The notification shows the method and the real microphone volume, e.g. "Microphone on (volume method: 80%)". |
 | `window.next` / `window.prev` | Cycle through windows on the current desktop. |
 | `desktop.next` / `desktop.prev` | Switch desktop; wraps around at the ends. |
 | `desktop.goto:N` | Go to desktop N, counting from 1. |
-| `slot:N` | Program slot N: hold to pin, tap to go. |
+| `slot:N` | Program slot N: hold to pin, tap to go, tap again to go back or hide. |
 | `modifier.move` | While active, joystick desktop actions move the active window instead. |
 | `window.moveTo:N`, `window.moveNext`, `window.movePrev` | Move the active window to another desktop. |
 | `window.pinAll.toggle` | Show the active window on all desktops, or only on this one. |
@@ -181,6 +184,7 @@ src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the mess
   Cb1Device.cs        Raw Input reader and LED writer for the CB1
   Audio.cs            Core Audio + IPolicyConfig (default output, mute)
   AudioRotation.cs    Outputs left out of the rotation from the tray menu (audio.json)
+  MicMute.cs          Microphone mute by flag or by volume 0% (mic.json)
   VirtualDesktops.cs  Windows 10 virtual desktop COM interop
   WindowUtil.cs       Window enumeration and activation
   Slots.cs            Program slots (slots.json)

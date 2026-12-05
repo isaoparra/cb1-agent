@@ -58,6 +58,10 @@
   "disabledColor": "#000000",
   "pinBlinkColor": "#FFFFFF",
 
+  // Tapping a slot whose window is already in front hides it. If the slot brought you there
+  // and you have not left that program since, it takes you back to the window (and desktop)
+  // you came from instead.
+  "slotTapHides": true,
   // Launch the pinned program when its window is no longer open.
   "slotLaunchIfMissing": true,
   // desktop.goto:N / window.moveTo:N create desktops up to N if they do not exist.

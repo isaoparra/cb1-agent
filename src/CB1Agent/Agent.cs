@@ -36,9 +36,11 @@ internal sealed class Agent : ApplicationContext {
   private readonly GameDetector _games = new();
   private readonly Osd _osd = new();
   private readonly AudioRotation _audioRotation = new();
+  private readonly MicMute _micMute = new();
   private readonly NotifyIcon _tray;
   private readonly ToolStripMenuItem _stateItem;
   private readonly ToolStripMenuItem _audioMenu;
+  private readonly ToolStripMenuItem _micMenu;
 
   private readonly Timer _hatTimer = new() { Interval = HatSettleMs };
   private readonly Timer _desktopTimer = new() { Interval = 300 };
@@ -63,6 +65,11 @@ internal sealed class Agent : ApplicationContext {
 
   private int _hatPending;
   private int _hatFiredThisDeflection;
+
+  // Where a slot tap came from, to go back there on the next tap. Cleared when the focus leaves
+  // the slot's program.
+  private sealed record ReturnPoint(IntPtr SlotWindow, string SlotExe, IntPtr Window, int Desktop);
+  private ReturnPoint _return;
 
   private List<IntPtr> _cycleList;
   private int _cycleIndex;
@@ -93,6 +100,19 @@ internal sealed class Agent : ApplicationContext {
     menu.Closing += (_, e) => e.Cancel =
         e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && _audioMenu.DropDown.Visible;
     menu.Items.Add(_audioMenu);
+    _micMenu = new ToolStripMenuItem("Microphone mute method");
+    foreach (MicMute.Method method in Enum.GetValues<MicMute.Method>()) {
+      string text = method == MicMute.Method.SystemMute
+          ? "System mute (apps see the microphone as muted)"
+          : "Volume to 0% (no \"muted by system\" alerts)";
+      _micMenu.DropDownItems.Add(text, null, (_, _) => SetMicMethod(method)).Tag = method;
+    }
+    _micMenu.DropDownOpening += (_, _) => {
+      foreach (ToolStripItem item in _micMenu.DropDownItems) {
+        ((ToolStripMenuItem)item).Checked = (MicMute.Method)item.Tag == _micMute.Current;
+      }
+    };
+    menu.Items.Add(_micMenu);
     menu.Items.Add("Reload configuration", null, (_, _) => ReloadConfig());
     menu.Items.Add("Open config.json", null, (_, _) => OpenWithShell(Config.FilePath));
     menu.Items.Add("Open data folder (slots, log)", null, (_, _) => OpenWithShell(Log.Dir));
@@ -119,7 +139,10 @@ internal sealed class Agent : ApplicationContext {
       _hatTimer.Stop();
       FireHat();
     };
-    _desktopTimer.Tick += (_, _) => PollDesktop();
+    _desktopTimer.Tick += (_, _) => {
+      PollDesktop();
+      TrackReturnFocus();
+    };
     _gameTimer.Tick += (_, _) => PollGame();
     _blinkTimer.Tick += (_, _) => BlinkStep();
     _desktopTimer.Start();
@@ -267,13 +290,13 @@ internal sealed class Agent : ApplicationContext {
         ShowOsd(muted ? "🔇 Audio muted" : "🔊 Audio on", Color.DeepSkyBlue);
         break;
       case "mic.mute.toggle":
-        ShowMicOsd(Audio.SetMicMute(null));
+        ShowMicOsd(_micMute.Set(null));
         break;
       case "mic.on":
-        ShowMicOsd(Audio.SetMicMute(false));
+        ShowMicOsd(_micMute.Set(false));
         break;
       case "mic.off":
-        ShowMicOsd(Audio.SetMicMute(true));
+        ShowMicOsd(_micMute.Set(true));
         break;
 
       case "window.next":
@@ -360,7 +383,7 @@ internal sealed class Agent : ApplicationContext {
     return !ExcludedByConfig(output) && !_audioRotation.IsExcluded(output);
   }
 
-  /// <summary>Lists the active outputs as check boxes; ticked outputs are in the rotation.</summary>
+  /// <summary>Lists the active outputs as check boxes; ticked ones are in the rotation.</summary>
   private void FillAudioMenu() {
     ToolStripItemCollection items = _audioMenu.DropDownItems;
     items.Clear();
@@ -401,8 +424,26 @@ internal sealed class Agent : ApplicationContext {
   }
 
   private void ShowMicOsd(bool muted) {
-    ShowOsd(muted ? "🎙 Microphone off" : "🎙 Microphone on",
+    ShowOsd($"🎙 Microphone {(muted ? "off" : "on")} ({MicState()})",
         muted ? Color.OrangeRed : Color.LimeGreen);
+  }
+
+  /// <summary>Mute method and real microphone volume, e.g. "volume method: 80%".</summary>
+  private string MicState() {
+    string method = MicMute.Describe(_micMute.Current);
+    float? level = _micMute.Level();
+    return level == null ? method : $"{method}: {Math.Round(level.Value * 100)}%";
+  }
+
+  private void SetMicMethod(MicMute.Method method) {
+    try {
+      bool muted = _micMute.SetMethod(method);
+      ShowOsd($"🎙 Microphone {(muted ? "off" : "on")} ({MicState()})",
+          muted ? Color.OrangeRed : Color.LimeGreen);
+    } catch (Exception e) {
+      Log.Write("Microphone mute method: " + e);
+      ShowOsd("⚠ Microphone mute method: " + e.Message, Color.OrangeRed);
+    }
   }
 
   private void CycleWindow(int direction) {
@@ -440,7 +481,21 @@ internal sealed class Agent : ApplicationContext {
       return;
     }
     try {
+      IntPtr foreground = WindowUtil.ForegroundRoot();
+      IntPtr slotWindow = _slots.Window(slot);
+      if (_config.SlotTapHides && slotWindow != IntPtr.Zero && slotWindow == foreground) {
+        HideSlot(slotWindow);
+        return;
+      }
+      PollDesktop();  // _desktop is polled; make sure it is current before leaving.
+      int desktop = _desktop;
       switch (_slots.Go(slot, _config.SlotLaunchIfMissing, out string name)) {
+        case Slots.GoResult.Activated:
+          IntPtr shown = _slots.Window(slot);
+          _return = WindowUtil.ForegroundRoot() == shown && foreground != shown
+              ? new ReturnPoint(shown, Native.WindowExe(shown), foreground, desktop)
+              : null;
+          break;
         case Slots.GoResult.Empty:
           ShowOsd($"Button {slot} is empty — hold it to pin the active window", Color.Gray);
           break;
@@ -454,6 +509,59 @@ internal sealed class Agent : ApplicationContext {
     } catch (Exception e) {
       Log.Write($"Slot {slot}: {e}");
       ShowOsd($"⚠ Button {slot}: {e.Message}", Color.OrangeRed);
+    }
+  }
+
+  /// <summary>
+  /// Second tap on a slot whose window is in front. If the slot brought us here and the focus
+  /// has not left its program, goes back to the previous window and desktop; otherwise
+  /// minimizes the window.
+  /// </summary>
+  private void HideSlot(IntPtr window) {
+    ReturnPoint back = _return;
+    _return = null;
+    string title = WindowUtil.Describe(window);
+    if (back == null || back.SlotWindow != window) {
+      Native.ShowWindow(window, Native.SwMinimize);
+      ShowOsd($"⤓ {title}", Color.Gray);
+      return;
+    }
+
+    PollDesktop();
+    bool sameDesktop = back.Desktop == _desktop;
+    if (sameDesktop) {
+      Native.ShowWindow(window, Native.SwMinimize);
+    }
+    bool previousOpen = back.Window != IntPtr.Zero &&
+        WindowUtil.TopLevelWindows(currentDesktopOnly: false).Contains(back.Window);
+    if (previousOpen) {
+      WindowUtil.Activate(back.Window);
+    } else if (!sameDesktop && back.Desktop >= 0) {
+      VirtualDesktops.GoTo(back.Desktop, createMissing: false);
+    }
+    PollDesktop();
+    string target = previousOpen
+        ? WindowUtil.Describe(back.Window)
+        : $"Desktop {back.Desktop + 1}";
+    ShowOsd("↩ " + target, DesktopColor(back.Desktop));
+  }
+
+  /// <summary>Forgets the return point once the focus moves to another program.</summary>
+  private void TrackReturnFocus() {
+    if (_return == null) {
+      return;
+    }
+    IntPtr foreground = WindowUtil.ForegroundRoot();
+    if (foreground == IntPtr.Zero || foreground == _return.SlotWindow) {
+      return;  // Zero happens briefly while switching desktops.
+    }
+    Native.GetWindowThreadProcessId(foreground, out uint processId);
+    if (processId == Environment.ProcessId) {
+      return;  // Our own tray menu.
+    }
+    string exe = Native.WindowExe(foreground);
+    if (!string.Equals(exe, _return.SlotExe, StringComparison.OrdinalIgnoreCase)) {
+      _return = null;  // Other windows and dialogs of the same program do not count as leaving.
     }
   }
 

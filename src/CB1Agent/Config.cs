@@ -23,6 +23,8 @@ internal sealed class Config {
   public string DisabledColor = "#000000";
   public string PinBlinkColor = "#FFFFFF";
   public bool SlotLaunchIfMissing = true;
+  /// <summary>Tapping a slot whose window is in front hides it, or goes back.</summary>
+  public bool SlotTapHides = true;
   public bool CreateMissingDesktops = true;
   public bool ShowOsd = true;
   public string[] AudioExclude = Array.Empty<string>();

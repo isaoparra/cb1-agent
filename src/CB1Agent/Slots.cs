@@ -64,18 +64,8 @@ internal sealed class Slots {
     }
     name = Path.GetFileNameWithoutExtension(s.Exe);
 
-    IntPtr window = new(s.Hwnd);
-    bool sameWindow = IsWindow(window) &&
-        string.Equals(WindowExe(window), s.Exe, StringComparison.OrdinalIgnoreCase);
-    if (!sameWindow) {
-      window = FindReplacement(s);
-    }
-
+    IntPtr window = Window(slot);
     if (window != IntPtr.Zero) {
-      if (window.ToInt64() != s.Hwnd) {
-        s.Hwnd = window.ToInt64();
-        Save();
-      }
       name = WindowUtil.Describe(window);
       WindowUtil.Activate(window);
       return GoResult.Activated;
@@ -88,6 +78,27 @@ internal sealed class Slots {
       return GoResult.Launched;
     }
     return GoResult.NotFound;
+  }
+
+  /// <summary>
+  /// The slot's window without activating it: the pinned window if it is still open, otherwise
+  /// another window of the same program. Zero if the slot is empty or the program is not running.
+  /// </summary>
+  public IntPtr Window(int slot) {
+    if (!_slots.TryGetValue(slot, out Slot s)) {
+      return IntPtr.Zero;
+    }
+    IntPtr window = new(s.Hwnd);
+    bool sameWindow = IsWindow(window) &&
+        string.Equals(WindowExe(window), s.Exe, StringComparison.OrdinalIgnoreCase);
+    if (!sameWindow) {
+      window = FindReplacement(s);
+      if (window != IntPtr.Zero) {
+        s.Hwnd = window.ToInt64();
+        Save();
+      }
+    }
+    return window;
   }
 
   /// <summary>
