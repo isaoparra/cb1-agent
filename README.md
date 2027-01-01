@@ -113,6 +113,7 @@ Right-click the tray icon to:
 - See the current state.
 - Enable or disable the agent.
 - Choose which audio outputs the ABS knob cycles through (**Audio outputs in rotation**). Untick the outputs you never use. New devices join the rotation automatically. The choice is saved by device in `%APPDATA%\CB1Agent\audio.json`, so two outputs with the same name can be told apart.
+- Choose which speakers to keep awake (**Keep speakers awake**). Ticked outputs get a 5-second inaudible 20 Hz tone every few minutes, so speakers that switch themselves off after a silence stay on. It works even if the output is not the default one, and while the agent is disabled or paused. When you switch to one of them with the ABS knob, its name shows a ⏰. The choice is saved in `%APPDATA%\CB1Agent\keepalive.json`.
 - Choose how the microphone is muted (**Microphone mute method**). **System mute** sets the Windows mute flag, so apps see the microphone as muted; some (Google Meet) then show a "muted by system" alert. **Volume to 0%** saves the microphone level and sets it to 0% instead, so those alerts do not appear; unmuting restores the saved level. Switching methods keeps the microphone muted or unmuted and never leaves it at 0% unless it is muted with the volume method. The choice and the saved levels are kept in `%APPDATA%\CB1Agent\mic.json`.
 - Reload or open `config.json`.
 - Open the data folder, which holds the slots and the log.
@@ -133,6 +134,9 @@ The agent reads `config.json` from its install folder, `%LOCALAPPDATA%\CB1Agent\
 | `createMissingDesktops` | Create desktops on demand for `desktop.goto:N` and `window.moveTo:N`. |
 | `showOsd` | Show on-screen notifications. |
 | `audioExclude` | Outputs always skipped when cycling, matched by part of the device name. It adds to the tray menu's **Audio outputs in rotation**, which is usually easier. |
+| `keepAliveMinutes` | Minutes between the tones that keep speakers awake (default 5; 0 = off). Choose the speakers in the [tray menu](#tray-menu). |
+| `keepAliveLevelDb` | Level of that tone (default -30 dB). Raise it, e.g. to -20, if the speaker still switches off. |
+| `keepAliveIdleMinutes` | Stop the tones after this long without keyboard or mouse input, so they cannot keep the PC from sleeping (default 60; 0 = never stop). |
 | `gameFolders`, `gameExes`, `gameExcludes` | Game detection rules, described in [Games](#games). |
 
 ### Controls
@@ -184,6 +188,9 @@ src/CB1Agent/         The agent (C# / .NET 8, WinForms for the tray and the mess
   Cb1Device.cs        Raw Input reader and LED writer for the CB1
   Audio.cs            Core Audio + IPolicyConfig (default output, mute)
   AudioRotation.cs    Outputs left out of the rotation from the tray menu (audio.json)
+  KeepAlive.cs        Inaudible tone that keeps speakers from switching off
+  KeepAliveOutputs.cs Outputs chosen for that tone (keepalive.json)
+  OutputMenu.cs       Tray submenu with the audio outputs as check boxes
   MicMute.cs          Microphone mute by flag or by volume 0% (mic.json)
   VirtualDesktops.cs  Windows 10 virtual desktop COM interop
   WindowUtil.cs       Window enumeration and activation

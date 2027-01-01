@@ -73,6 +73,14 @@
   // name). Usually easier: tray menu > "Audio outputs in rotation".
   "audioExclude": [],
 
+  // Speakers ticked in the tray menu > "Keep speakers awake" get a 5-second tone too low to hear
+  // every keepAliveMinutes, so they do not switch themselves off. 0 = off.
+  "keepAliveMinutes": 5,
+  // Level of that tone. Raise it (e.g. -20) if the speaker still switches off.
+  "keepAliveLevelDb": -30,
+  // Stop after this long without keyboard or mouse input, so the PC can sleep. 0 = never stop.
+  "keepAliveIdleMinutes": 60,
+
   // Game detection (case-insensitive substrings of the executable path).
   "gameFolders": [
     "\\steamapps\\common\\", "\\Epic Games\\", "\\GOG Games\\", "\\GOG Galaxy\\Games\\",

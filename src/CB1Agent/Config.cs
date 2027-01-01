@@ -28,6 +28,12 @@ internal sealed class Config {
   public bool CreateMissingDesktops = true;
   public bool ShowOsd = true;
   public string[] AudioExclude = Array.Empty<string>();
+  /// <summary>Time between keep-alive tones. 0 = off.</summary>
+  public double KeepAliveMinutes = 5;
+  /// <summary>Peak level of the tone in dB relative to full scale.</summary>
+  public double KeepAliveLevelDb = -30;
+  /// <summary>Without input for this long the tones stop, so the PC can sleep. 0 = never.</summary>
+  public double KeepAliveIdleMinutes = 60;
   public string[] GameFolders = Array.Empty<string>();
   public string[] GameExes = Array.Empty<string>();
   public string[] GameExcludes = Array.Empty<string>();

@@ -17,6 +17,12 @@ internal static class Audio {
   private const uint ClsctxAll = 23;
   private const ushort VtLpwstr = 31;
 
+  private const ushort WaveFormatFloat = 3;
+  private const uint StreamAutoConvert = 0x80000000;
+  private const uint StreamDefaultQuality = 0x08000000;
+  private const int ToneRate = 48000;
+  private const int ToneChannels = 2;
+
   private static readonly ERole[] AllRoles = {
     ERole.Console, ERole.Multimedia, ERole.Communications,
   };
@@ -42,9 +48,9 @@ internal static class Audio {
 
   /// <summary>
   /// Makes the previous/next output the default for all roles, considering only the outputs for
-  /// which <paramref name="include"/> returns true. Returns the new output's name, or null.
+  /// which <paramref name="include"/> returns true. Returns the new output, or null.
   /// </summary>
-  public static string CycleOutput(int direction, Func<Device, bool> include) {
+  public static Device CycleOutput(int direction, Func<Device, bool> include) {
     List<Device> outputs = Outputs().Where(include).ToList();
     if (outputs.Count == 0) {
       return null;
@@ -57,7 +63,7 @@ internal static class Audio {
     foreach (ERole role in AllRoles) {
       ThrowOnError(policy.SetDefaultEndpoint(next.Id, role));
     }
-    return next.Name;
+    return next;
   }
 
   /// <summary>Toggles mute on the default output. Returns true if it is now muted.</summary>
@@ -122,6 +128,73 @@ internal static class Audio {
     return DefaultId(EDataFlow.Render, ERole.Multimedia);
   }
 
+  /// <summary>
+  /// Plays a sine tone on one output, mixed with whatever else is playing, and returns when it
+  /// ends. The tone fades in and out so it does not click.
+  /// </summary>
+  public static void PlayTone(string id, double hz, double levelDb, TimeSpan length) {
+    const int fadeFrames = ToneRate / 2;
+    const long bufferTicks = TimeSpan.TicksPerSecond;
+    double amplitude = Math.Pow(10, Math.Min(levelDb, 0) / 20);
+    int totalFrames = (int)(length.TotalSeconds * ToneRate);
+
+    ThrowOnError(Enumerator().GetDevice(id, out IMMDevice device));
+    Guid clientIid = typeof(IAudioClient).GUID;
+    ThrowOnError(device.Activate(ref clientIid, ClsctxAll, IntPtr.Zero, out object instance));
+    var client = (IAudioClient)instance;
+    object service = null;
+    try {
+      var format = new WaveFormat {
+        Tag = WaveFormatFloat,
+        Channels = ToneChannels,
+        SampleRate = ToneRate,
+        BytesPerSecond = ToneRate * ToneChannels * sizeof(float),
+        BlockAlign = ToneChannels * sizeof(float),
+        BitsPerSample = 8 * sizeof(float),
+      };
+      ThrowOnError(client.Initialize(0, StreamAutoConvert | StreamDefaultQuality, bufferTicks, 0,
+          ref format, IntPtr.Zero));
+      ThrowOnError(client.GetBufferSize(out uint bufferFrames));
+      Guid renderIid = typeof(IAudioRenderClient).GUID;
+      ThrowOnError(client.GetService(ref renderIid, out service));
+      var render = (IAudioRenderClient)service;
+
+      int written = 0;
+      bool started = false;
+      while (true) {
+        ThrowOnError(client.GetCurrentPadding(out uint queued));
+        int frames = Math.Min((int)(bufferFrames - queued), totalFrames - written);
+        if (frames > 0) {
+          var samples = new float[frames * ToneChannels];
+          for (int i = 0; i < frames; i++) {
+            int frame = written + i;
+            double fade = Math.Min(1.0, Math.Min(frame, totalFrames - frame) / (double)fadeFrames);
+            var sample = (float)(amplitude * fade * Math.Sin(2 * Math.PI * hz * frame / ToneRate));
+            Array.Fill(samples, sample, i * ToneChannels, ToneChannels);
+          }
+          ThrowOnError(render.GetBuffer((uint)frames, out IntPtr buffer));
+          Marshal.Copy(samples, 0, buffer, samples.Length);
+          ThrowOnError(render.ReleaseBuffer((uint)frames, 0));
+          written += frames;
+        } else if (queued == 0) {
+          break;
+        }
+        if (!started) {
+          ThrowOnError(client.Start());
+          started = true;
+        }
+        Thread.Sleep(100);
+      }
+      client.Stop();
+    } finally {
+      // Close the stream now: an open one could keep the PC from sleeping.
+      if (service != null) {
+        Marshal.ReleaseComObject(service);
+      }
+      Marshal.ReleaseComObject(client);
+    }
+  }
+
   private static IMMDeviceEnumerator Enumerator() {
     return (IMMDeviceEnumerator)new MMDeviceEnumeratorCoClass();
   }
@@ -180,6 +253,17 @@ internal static class Audio {
   private struct PropVariant {
     [FieldOffset(0)] public ushort Type;
     [FieldOffset(8)] public IntPtr Pointer;
+  }
+
+  [StructLayout(LayoutKind.Sequential, Pack = 2)]
+  private struct WaveFormat {
+    public ushort Tag;
+    public ushort Channels;
+    public uint SampleRate;
+    public uint BytesPerSecond;
+    public ushort BlockAlign;
+    public ushort BitsPerSample;
+    public ushort ExtraSize;
   }
 
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -242,6 +326,34 @@ internal static class Audio {
     [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
     [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid context);
     [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+  }
+
+  // Also in vtable order.
+  [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2")]
+  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IAudioClient {
+    [PreserveSig]
+    int Initialize(int shareMode, uint flags, long bufferTicks, long periodTicks,
+        ref WaveFormat format, IntPtr session);
+    [PreserveSig] int GetBufferSize(out uint frames);
+    [PreserveSig] int GetStreamLatency(out long ticks);
+    [PreserveSig] int GetCurrentPadding(out uint frames);
+    [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, IntPtr closest);
+    [PreserveSig] int GetMixFormat(out IntPtr format);
+    [PreserveSig] int GetDevicePeriod(out long defaultTicks, out long minimumTicks);
+    [PreserveSig] int Start();
+    [PreserveSig] int Stop();
+    [PreserveSig] int Reset();
+    [PreserveSig] int SetEventHandle(IntPtr handle);
+    [PreserveSig]
+    int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+  }
+
+  [ComImport, Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2")]
+  [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IAudioRenderClient {
+    [PreserveSig] int GetBuffer(uint frames, out IntPtr data);
+    [PreserveSig] int ReleaseBuffer(uint frames, uint flags);
   }
 
   [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8")]

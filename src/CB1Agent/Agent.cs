@@ -37,9 +37,11 @@ internal sealed class Agent : ApplicationContext {
   private readonly Osd _osd = new();
   private readonly AudioRotation _audioRotation = new();
   private readonly MicMute _micMute = new();
+  private readonly KeepAlive _keepAlive;
   private readonly NotifyIcon _tray;
   private readonly ToolStripMenuItem _stateItem;
-  private readonly ToolStripMenuItem _audioMenu;
+  private readonly OutputMenu _audioMenu;
+  private readonly OutputMenu _keepAliveMenu;
   private readonly ToolStripMenuItem _micMenu;
 
   private readonly Timer _hatTimer = new() { Interval = HatSettleMs };
@@ -84,6 +86,7 @@ internal sealed class Agent : ApplicationContext {
 
   public Agent() {
     _config = Config.Load();
+    _keepAlive = new KeepAlive(_config);
 
     _stateItem = new ToolStripMenuItem("Active") { Enabled = false };
     var menu = new ContextMenuStrip();
@@ -91,15 +94,16 @@ internal sealed class Agent : ApplicationContext {
     menu.Items.Add(_stateItem);
     menu.Items.Add(new ToolStripSeparator());
     menu.Items.Add("Enable / disable", null, (_, _) => SetEnabled(!_enabled));
-    _audioMenu = new ToolStripMenuItem("Audio outputs in rotation");
-    _audioMenu.DropDownItems.Add("(loading)");  // Gives the item its submenu arrow.
-    _audioMenu.DropDownOpening += (_, _) => FillAudioMenu();
-    // Keep the submenu open while ticking several outputs.
-    _audioMenu.DropDown.Closing += (_, e) =>
-        e.Cancel = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
+    _audioMenu = new OutputMenu("Audio outputs in rotation",
+        output => !_audioRotation.IsExcluded(output), _audioRotation.SetIncluded,
+        output => ExcludedByConfig(output) ? "excluded in config.json" : null);
+    _keepAliveMenu = new OutputMenu("Keep speakers awake (inaudible tone)",
+        _keepAlive.Outputs.IsChosen, _keepAlive.SetChosen);
     menu.Closing += (_, e) => e.Cancel =
-        e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && _audioMenu.DropDown.Visible;
+        e.CloseReason == ToolStripDropDownCloseReason.ItemClicked &&
+        (_audioMenu.DropDown.Visible || _keepAliveMenu.DropDown.Visible);
     menu.Items.Add(_audioMenu);
+    menu.Items.Add(_keepAliveMenu);
     _micMenu = new ToolStripMenuItem("Microphone mute method");
     foreach (MicMute.Method method in Enum.GetValues<MicMute.Method>()) {
       string text = method == MicMute.Method.SystemMute
@@ -282,8 +286,10 @@ internal sealed class Agent : ApplicationContext {
     switch (action) {
       case "audio.output.next":
       case "audio.output.prev":
-        string output = Audio.CycleOutput(action.EndsWith("next") ? 1 : -1, InAudioRotation);
-        ShowOsd("🔊 " + (output ?? "No audio outputs in the rotation"), Color.DeepSkyBlue);
+        Audio.Device output =
+            Audio.CycleOutput(action.EndsWith("next") ? 1 : -1, InAudioRotation);
+        ShowOsd("🔊 " + (output == null ? "No audio outputs in the rotation" : Label(output)),
+            Color.DeepSkyBlue);
         break;
       case "audio.mute.toggle":
         bool muted = Audio.ToggleOutputMute();
@@ -374,6 +380,12 @@ internal sealed class Agent : ApplicationContext {
     }
   }
 
+  /// <summary>Output name, with a clock if it gets the keep-alive tone.</summary>
+  private string Label(Audio.Device output) {
+    bool keptAwake = _config.KeepAliveMinutes > 0 && _keepAlive.Outputs.IsChosen(output);
+    return keptAwake ? output.Name + "  ⏰" : output.Name;
+  }
+
   private bool ExcludedByConfig(Audio.Device output) {
     return _config.AudioExclude.Any(
         x => output.Name.Contains(x, StringComparison.OrdinalIgnoreCase));
@@ -381,46 +393,6 @@ internal sealed class Agent : ApplicationContext {
 
   private bool InAudioRotation(Audio.Device output) {
     return !ExcludedByConfig(output) && !_audioRotation.IsExcluded(output);
-  }
-
-  /// <summary>Lists the active outputs as check boxes; ticked ones are in the rotation.</summary>
-  private void FillAudioMenu() {
-    ToolStripItemCollection items = _audioMenu.DropDownItems;
-    items.Clear();
-    List<Audio.Device> outputs;
-    string current;
-    try {
-      outputs = Audio.Outputs();
-      current = Audio.DefaultOutputId();
-    } catch (Exception e) {
-      Log.Write("Audio menu: " + e);
-      items.Add(new ToolStripMenuItem("⚠ " + e.Message) { Enabled = false });
-      return;
-    }
-    if (outputs.Count == 0) {
-      items.Add(new ToolStripMenuItem("No active audio outputs") { Enabled = false });
-      return;
-    }
-    foreach (Audio.Device output in outputs) {
-      // Outputs that share a name get the end of their id so they can be told apart.
-      bool duplicate = outputs.Count(o => o.Name == output.Name) > 1;
-      string text = duplicate ? $"{output.Name}  [{output.Id[^8..]}]" : output.Name;
-      if (output.Id == current) {
-        text += "  (current)";
-      }
-      var item = new ToolStripMenuItem(text);
-      if (ExcludedByConfig(output)) {
-        item.Text += "  — excluded in config.json";
-        item.Enabled = false;
-      } else {
-        item.Checked = !_audioRotation.IsExcluded(output);
-        item.Click += (_, _) => {
-          item.Checked = !item.Checked;
-          _audioRotation.SetIncluded(output, item.Checked);
-        };
-      }
-      items.Add(item);
-    }
   }
 
   private void ShowMicOsd(bool muted) {
@@ -671,6 +643,7 @@ internal sealed class Agent : ApplicationContext {
   private void ReloadConfig() {
     try {
       _config = Config.Load();
+      _keepAlive.Apply(_config);
       ShowOsd("⚙ Configuration reloaded", Color.White);
       UpdateLed();
     } catch (Exception e) {
@@ -683,6 +656,7 @@ internal sealed class Agent : ApplicationContext {
     _tray.Visible = false;
     _tray.Dispose();
     _device.Dispose();
+    _keepAlive.Dispose();
     Log.Write("Agent stopped");
     base.ExitThreadCore();
   }
